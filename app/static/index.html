@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crop Yield Advisor</title>
+  <style>
+    :root {
+      --bg: #f4f6f1; --card: #ffffff; --ink: #1f2a24; --muted: #5a6860; --line: #d8ded6;
+      --green: #1f6b3a; --green-dark: #164f2b; --amber: #b45309; --red: #b42318;
+      --up: #1f6b3a; --down: #b42318;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+           background: var(--bg); color: var(--ink); line-height: 1.5; }
+    header { background: var(--green); color: #fff; padding: 1.25rem 1rem; }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    header p { margin: .25rem 0 0; opacity: .92; }
+    main { max-width: 960px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; }
+    .form-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
+    select { width: 100%; padding: .55rem .6rem; font-size: 1rem; border: 1px solid #aab4ab;
+             border-radius: 6px; background: #fff; color: var(--ink); }
+    select:disabled { background: #eef0ec; color: #8a948c; }
+    button { margin-top: 1rem; padding: .65rem 1.4rem; font-size: 1rem; font-weight: 600; color: #fff;
+             background: var(--green); border: 0; border-radius: 6px; cursor: pointer; }
+    button:hover:not(:disabled) { background: var(--green-dark); }
+    button:disabled { background: #9db0a3; cursor: not-allowed; }
+    :focus-visible { outline: 3px solid #f5a524; outline-offset: 2px; }
+    .error { border-color: #e7b3ae; background: #fdf3f2; color: var(--red); }
+    .hidden { display: none; }
+    .result-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .stat .label { font-size: .85rem; color: var(--muted); }
+    .stat .value { font-size: 2rem; font-weight: 700; }
+    .stat .unit { font-size: .9rem; color: var(--muted); font-weight: 400; }
+    .delta-up { color: var(--up); } .delta-down { color: var(--down); }
+    .note { font-size: .85rem; color: var(--muted); margin: .75rem 0 0; }
+    .chart-wrap { position: relative; height: 340px; }
+    h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+    footer { max-width: 960px; margin: 0 auto; padding: 0 1rem 2rem; font-size: .85rem; color: var(--muted); }
+    #loading { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Crop Yield Advisor</h1>
+    <p>Pick a place, crop and season to see the predicted yield, how it compares with the past, and the yearly record.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="form-title">
+      <h2 id="form-title">Choose</h2>
+      <p id="loading">Loading states and crops&hellip;</p>
+      <form id="form" class="hidden" autocomplete="off">
+        <div class="form-grid">
+          <div><label for="state">State</label><select id="state" required></select></div>
+          <div><label for="district">District</label><select id="district" required disabled></select></div>
+          <div><label for="crop">Crop</label><select id="crop" required disabled></select></div>
+          <div><label for="season">Season</label><select id="season" required disabled></select></div>
+        </div>
+        <button id="go" type="submit" disabled>Show prediction</button>
+      </form>
+    </section>
+
+    <section id="error" class="card error hidden" role="alert"></section>
+
+    <section id="result" class="card hidden" aria-live="polite" aria-labelledby="result-title">
+      <h2 id="result-title">Result</h2>
+      <p id="result-subtitle" class="note" style="margin-top:0"></p>
+      <div class="result-grid">
+        <div class="stat">
+          <div class="label">Predicted yield for <span id="r-year"></span></div>
+          <div class="value"><span id="r-pred"></span> <span class="unit">t/ha</span></div>
+          <div class="note" id="r-error"></div>
+        </div>
+        <div class="stat">
+          <div class="label">Historical average (<span id="r-span"></span>)</div>
+          <div class="value"><span id="r-mean"></span> <span class="unit">t/ha</span></div>
+          <div class="note" id="r-n"></div>
+        </div>
+        <div class="stat">
+          <div class="label">Compared with the average</div>
+          <div class="value" id="r-diff"></div>
+          <div class="note" id="r-diff-text"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="chart-card" class="card hidden" aria-labelledby="chart-title">
+      <h2 id="chart-title">Yield by year</h2>
+      <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Line chart of yearly yield with the prediction"></canvas></div>
+      <p class="note">Yield is production divided by planted area, in tonnes per hectare (t/ha).</p>
+    </section>
+  </main>
+
+  <footer>
+    <p id="model-info"></p>
+    <p><strong>Limitations:</strong> trained on district data for 1997&ndash;2014, so the "prediction" is for 2015, the first year after
+      the data, not for today. It uses only past yields, state, crop, season and year &mdash; no weather or soil &mdash; so it cannot see
+      a drought or a good monsoon. District boundaries have changed since the data was recorded.</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const els = { state: $("state"), district: $("district"), crop: $("crop"), season: $("season"), go: $("go") };
+    let catalog = {};
+    let chart = null;
+
+    // Show "AMRITSAR" as "Amritsar"; the real value sent to the API stays exactly as stored.
+    const pretty = (s) => s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s;
+
+    function fillSelect(select, values, placeholder) {
+      select.replaceChildren();
+      const first = document.createElement("option");
+      first.value = ""; first.textContent = placeholder;
+      select.appendChild(first);
+      for (const v of values) {
+        const o = document.createElement("option");
+        o.value = v; o.textContent = pretty(v);   // textContent, never innerHTML: data is never treated as HTML
+        select.appendChild(o);
+      }
+      select.disabled = values.length === 0;
+    }
+
+    function showError(message) {
+      const box = $("error");
+      box.textContent = message;
+      box.classList.remove("hidden");
+      $("result").classList.add("hidden");
+      $("chart-card").classList.add("hidden");
+    }
+    const clearError = () => $("error").classList.add("hidden");
+
+    function updateButton() {
+      els.go.disabled = !(els.state.value && els.district.value && els.crop.value && els.season.value);
+    }
+
+    // ---- dependent dropdowns: state -> district -> crop -> season ----
+    els.state.addEventListener("change", () => {
+      const districts = els.state.value ? Object.keys(catalog[els.state.value]) : [];
+      fillSelect(els.district, districts, "Select district");
+      fillSelect(els.crop, [], "Select crop");
+      fillSelect(els.season, [], "Select season");
+      updateButton();
+    });
+    els.district.addEventListener("change", () => {
+      const crops = els.district.value ? Object.keys(catalog[els.state.value][els.district.value]) : [];
+      fillSelect(els.crop, crops, "Select crop");
+      fillSelect(els.season, [], "Select season");
+      updateButton();
+    });
+    els.crop.addEventListener("change", () => {
+      const seasons = els.crop.value ? catalog[els.state.value][els.district.value][els.crop.value] : [];
+      fillSelect(els.season, seasons, "Select season");
+      if (seasons.length === 1) els.season.value = seasons[0];   // nothing to choose, so pick it
+      updateButton();
+    });
+    els.season.addEventListener("change", updateButton);
+
+    // ---- calling the API ----
+    async function getJSON(path, params) {
+      const resp = await fetch(path + "?" + new URLSearchParams(params));
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        // 404 -> {detail: "text"}; 422 -> {detail: [..]}
+        throw new Error(typeof body.detail === "string" ? body.detail : "The request was not valid. Check all four choices.");
+      }
+      return body;
+    }
+
+    $("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearError();
+      els.go.disabled = true; els.go.textContent = "Loading…";
+      const params = { state: els.state.value, district: els.district.value, crop: els.crop.value, season: els.season.value };
+      try {
+        const [pred, hist] = await Promise.all([getJSON("/predict", params), getJSON("/history", params)]);
+        renderResult(pred);
+        renderChart(pred, hist.points);
+      } catch (err) {
+        showError(err.message || "Could not reach the server.");
+      } finally {
+        els.go.textContent = "Show prediction"; updateButton();
+      }
+    });
+
+    const fmt = (x) => x.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+
+    function renderResult(p) {
+      $("result-subtitle").textContent = `${p.crop} · ${pretty(p.district)}, ${pretty(p.state)} · ${p.season} season`;
+      $("r-year").textContent = p.year;
+      $("r-pred").textContent = fmt(p.predicted_yield);
+      $("r-error").textContent = p.typical_error == null
+        ? "No typical-error figure for this crop (too little test data)."
+        : `Typical miss for ${p.crop} on past test years: about ±${fmt(p.typical_error)} t/ha.`;
+      $("r-span").textContent = `${p.first_year}–${p.last_year}`;
+      $("r-mean").textContent = fmt(p.historical_mean);
+      $("r-n").textContent = `Based on ${p.years_of_data} recorded year${p.years_of_data === 1 ? "" : "s"}.`;
+      const up = p.difference_pct >= 0;
+      const diff = $("r-diff");
+      diff.textContent = `${up ? "▲ +" : "▼ "}${p.difference_pct.toFixed(1)}%`;   // arrow + sign, not colour alone
+      diff.className = "value " + (up ? "delta-up" : "delta-down");
+      $("r-diff-text").textContent = up ? "Above the historical average." : "Below the historical average.";
+      $("result").classList.remove("hidden");
+    }
+
+    function renderChart(p, points) {
+      const actual = points.map((pt) => ({ x: pt.year, y: pt.yield }));
+      const last = actual[actual.length - 1];
+      const years = actual.map((a) => a.x).concat([p.year]);
+      const lo = Math.min(...years), hi = Math.max(...years);
+      if (chart) chart.destroy();
+      $("chart-card").classList.remove("hidden");
+      chart = new Chart($("chart"), {
+        type: "line",
+        data: { datasets: [
+          { label: "Recorded yield", data: actual, borderColor: "#1f6b3a", backgroundColor: "#1f6b3a",
+            pointRadius: 3, borderWidth: 2, tension: 0 },
+          { label: `Prediction for ${p.year}`, data: [last, { x: p.year, y: p.predicted_yield }],
+            borderColor: "#b45309", backgroundColor: "#b45309", borderDash: [6, 4], borderWidth: 2,
+            pointRadius: [0, 6], pointStyle: "circle" },
+          { label: `Average ${p.first_year}–${p.last_year}`, data: [{ x: lo, y: p.historical_mean }, { x: hi, y: p.historical_mean }],
+            borderColor: "#5a6860", borderDash: [2, 4], borderWidth: 1.5, pointRadius: 0 },
+        ] },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: "nearest", intersect: false },
+          scales: {
+            x: { type: "linear", min: lo - 0.5, max: hi + 0.5, title: { display: true, text: "Year" },
+                 ticks: { precision: 0, stepSize: 1, callback: (v) => Number.isInteger(v) ? v : "" } },
+            y: { beginAtZero: true, title: { display: true, text: "Yield (tonnes per hectare)" } },
+          },
+          plugins: { legend: { labels: { usePointStyle: true, boxWidth: 8 } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.parsed.y)} t/ha` } } },
+        },
+      });
+    }
+
+    // ---- start-up ----
+    async function init() {
+      try {
+        const [cat, info] = await Promise.all([getJSON("/catalog", {}), getJSON("/model-info", {}).catch(() => null)]);
+        catalog = cat;
+        fillSelect(els.state, Object.keys(catalog), "Select state");
+        $("loading").classList.add("hidden");
+        $("form").classList.remove("hidden");
+        if (info && info.scores) {
+          const m = info.scores.model, b = info.scores.baseline_B_district_crop_season;
+          $("model-info").textContent =
+            `Model check on held-out years ${info.test_years[0]}–${info.test_years[1]}: average error ${m.MAE.toFixed(2)} t/ha, ` +
+            `versus ${b.MAE.toFixed(2)} t/ha for simply using each district's past average for that crop and season.`;
+        }
+      } catch (err) {
+        $("loading").textContent = "Could not load data from the server: " + err.message;
+      }
+    }
+    init();
+  </script>
+</body>
+</html>

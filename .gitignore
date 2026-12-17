@@ -1,0 +1,22 @@
+# Virtual environment (rebuild it from requirements.txt)
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data: never commit the raw or cleaned CSVs
+*.csv
+data/*
+!data/.gitkeep
+
+# Saved models (rebuilt by the training script)
+models/*
+!models/.gitkeep
+
+# Secrets and editor/OS clutter
+.env
+.vscode/
+.DS_Store
+Thumbs.db
