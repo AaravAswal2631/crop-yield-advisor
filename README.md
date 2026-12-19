@@ -138,5 +138,6 @@ Then open <http://127.0.0.1:8080/>. The app has **not** been deployed anywhere; 
 
 ## Data
 
-- **Source:** *TODO: add the dataset name, URL and licence here before publishing.* The file used is `crop_production.csv` with columns `State_Name, District_Name, Crop_Year, Season, Crop, Area, Production` (246,091 rows, 1997-2015).
-- The raw CSV is not committed to this repository (see `.gitignore`). Check the licence before redistributing it.
+- **Source:** the Kaggle dataset ["Crop Production in India"](https://www.kaggle.com/datasets/abhinand05/crop-production-in-india) by Abhinand (file `crop_production.csv`, 15.32 MB, last updated about 7 years before this project). Its page says the content was taken from data.world: <https://data.world/thatzprem/agriculture-india>. The file has columns `State_Name, District_Name, Crop_Year, Season, Crop, Area, Production` (246,091 rows, 1997-2015).
+- **Licence: unclear.** Kaggle lists the licence as "Other (specified in description)", and the description gives no licence text. I did not check the licence of the original data.world dataset. Do not assume the data can be redistributed.
+- The raw CSV is not committed to this repository (see `.gitignore`). To reproduce the results, download it from the Kaggle page above and put it at `data/crop_production.csv`.
