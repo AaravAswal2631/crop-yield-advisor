@@ -64,7 +64,7 @@ app/
 scripts/          profile_data, profile_yield, clean_data, baseline, train_model, save_model, check_*
 tests/            pytest tests (41)
 data/             put the raw CSV here (not committed)
-models/           saved model and metrics (not committed; rebuilt by scripts.save_model)
+models/           saved model and test metrics (committed; rebuilt by scripts.save_model)
 ```
 
 ## Install and run
@@ -76,7 +76,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-You need the data file `data\crop_production.csv` (see Data below), then build the cleaned data and the model:
+The trained model (`models/yield_model.joblib`) is included in this repository, so you can start the app right away with the command below. You only need the raw data file `data\crop_production.csv` (see Data below) if you want to rebuild the model or reproduce the results:
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.clean_data
@@ -119,7 +119,7 @@ Run in this order from the project folder (each prints its results):
 
 ## Docker
 
-After building the model (`scripts.save_model`), the app runs in a container (image about 743 MB on disk; it copies the saved model, not the raw data):
+Because the saved model is in the repository, the app runs in a container straight from a fresh clone (image about 743 MB on disk; it copies the saved model, not the raw data):
 
 ```powershell
 docker build -t crop-yield-advisor .
@@ -141,3 +141,4 @@ Then open <http://127.0.0.1:8080/>. The app has **not** been deployed anywhere; 
 - **Source:** the Kaggle dataset ["Crop Production in India"](https://www.kaggle.com/datasets/abhinand05/crop-production-in-india) by Abhinand (file `crop_production.csv`, 15.32 MB, last updated about 7 years before this project). Its page says the content was taken from data.world: <https://data.world/thatzprem/agriculture-india>. The file has columns `State_Name, District_Name, Crop_Year, Season, Crop, Area, Production` (246,091 rows, 1997-2015).
 - **Licence: unclear.** Kaggle lists the licence as "Other (specified in description)", and the description gives no licence text. I did not check the licence of the original data.world dataset. Do not assume the data can be redistributed.
 - The raw CSV is not committed to this repository (see `.gitignore`). To reproduce the results, download it from the Kaggle page above and put it at `data/crop_production.csv`.
+- **The saved model file is committed, and it contains the cleaned yield history** (state, district, crop, season, year, yield) derived from this dataset, because the app needs it to draw the history chart and build features. Given the unclear licence above, treat that as unresolved; if the dataset's owners object, the file will be removed.

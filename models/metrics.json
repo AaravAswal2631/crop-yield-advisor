@@ -1,0 +1,36 @@
+{
+  "train_years": [
+    1997,
+    2011
+  ],
+  "test_years": [
+    2012,
+    2014
+  ],
+  "train_rows": 197139,
+  "test_rows": 36872,
+  "scores": {
+    "baseline_A_district_crop": {
+      "MAE": 1.1851844336477502,
+      "RMSE": 3.948132642259826,
+      "WAPE_%": 23.825518431550055
+    },
+    "baseline_B_district_crop_season": {
+      "MAE": 1.1327610393854757,
+      "RMSE": 3.899973776848601,
+      "WAPE_%": 22.77166173989909
+    },
+    "model": {
+      "MAE": 1.0307647090243395,
+      "RMSE": 3.588220350660309,
+      "WAPE_%": 20.721250529645232
+    }
+  },
+  "model_config": {
+    "loss": "squared_error",
+    "log": true,
+    "lr": 0.1,
+    "iters": 300,
+    "leaves": 31
+  }
+}

@@ -11,9 +11,8 @@ __pycache__/
 data/*
 !data/.gitkeep
 
-# Saved models (rebuilt by the training script)
-models/*
-!models/.gitkeep
+# models/ is deliberately NOT ignored: models/yield_model.joblib and models/metrics.json are committed.
+# NOTE: the model file contains the cleaned yield history of the dataset (see DEPLOYMENT.md).
 
 # Secrets and editor/OS clutter
 .env
